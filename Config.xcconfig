@@ -1,7 +1,7 @@
 // Some of the items can be modified to match the user's preference
-APP_DISPLAY_NAME = Trio
+APP_DISPLAY_NAME = Trio Watch
 APP_ICON = trioBlack
-APP_URL_SCHEME = Trio
+APP_URL_SCHEME = TrioWatch
 
 // DEVELOPER_TEAM will be set to your Apple Developer ID - typically using ConfigOverride.xcconfig
 DEVELOPER_TEAM = ##TEAM_ID##
@@ -9,18 +9,18 @@ DEVELOPER_TEAM = ##TEAM_ID##
 // Typically this is not modified unless you want to create a separate (unique) app using your ID
 // It must include $(DEVELOPMENT_TEAM)
 // For example: myOwnApp.$(DEVELOPMENT_TEAM).trio
-BUNDLE_IDENTIFIER = org.nightscout.$(DEVELOPMENT_TEAM).trio
+BUNDLE_IDENTIFIER = org.nightscout.$(DEVELOPMENT_TEAM).triowatch
 
 // Danger zone - do not modify these unless you know what you are doing
 
 // The TRIO_APP_GROUP_ID should not be modified - it is required to have this exact format
 // to build with GitHub actions and to work with xDrip4iOS
-TRIO_APP_GROUP_ID = group.org.nightscout.$(DEVELOPMENT_TEAM).trio.trio-app-group
+TRIO_APP_GROUP_ID = group.org.nightscout.$(DEVELOPMENT_TEAM).triowatch.trio-app-group
 
 // Trio on Watch is experimental and off by default. TRIO_ON_WATCH = YES (in ConfigOverride.xcconfig)
 // adds the watch app's Bluetooth background mode and time-sensitive notifications entitlement,
 // and lets iPhone hand the pump to the watch
-TRIO_ON_WATCH = NO
+TRIO_ON_WATCH = YES
 TRIO_ON_WATCH_SWIFT_CONDITION_YES = TRIO_ON_WATCH
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(TRIO_ON_WATCH_SWIFT_CONDITION_$(TRIO_ON_WATCH))
 
