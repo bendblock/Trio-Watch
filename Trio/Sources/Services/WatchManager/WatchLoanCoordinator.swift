@@ -35,6 +35,8 @@ protocol WatchLoanPhoneHost: AnyObject {
     func setAlarm(_ alarm: LoanAlarm, armed: Bool, anchor: Date)
     func alert(_ alert: LoanAlert)
     func auditNotice(units: Double, isShortfall: Bool)
+    /// A request sent to the watch wasn't done, or isn't confirmed, while this app isn't in front.
+    func requestNotDone(title: String, body: String)
     func didReturnHome()
     func onForeignPodSession(_ action: @escaping () -> Void)
     /// What the watch's Start screen shows before the user confirms.
@@ -46,6 +48,7 @@ protocol WatchLoanPhoneHost: AnyObject {
 }
 
 extension WatchLoanPhoneHost {
+    func requestNotDone(title _: String, body _: String) {}
     func startFacts() async -> WatchLoanStartFacts { WatchLoanStartFacts() }
     func onGlucoseStored(_: @escaping () -> Void) {}
     func recentGlucose() async -> [BloodGlucose] { [] }
@@ -61,6 +64,8 @@ struct WatchLoanLedger: Codable, Equatable {
         var basalProfile: [BasalProfileEntry]
         var timeZoneIdentifier: String
         var pulse: Double
+        /// Nil in an audit saved before this was recorded: the current pump's is used.
+        var dropsPartialPulses: Bool?
         var end: Date?
         var endUnits: Double?
         var bolusRemainder: Double = 0
@@ -156,12 +161,13 @@ actor WatchLoanCoordinator {
     private var isDraining = false
     private var pendingStatus: CheckedContinuation<WatchLoanState?, Never>?
     private var pendingTreatments: [UUID: CheckedContinuation<WatchLoanTreatmentOutcome?, Never>] = [:]
+    private var pendingArrivals: [UUID: @Sendable() -> Void] = [:]
     /// The watch's newest bolus report and when it was sent; nil progress when no bolus runs. In memory only.
     private(set) var watchBolus: (progress: WatchLoanBolusProgress?, epoch: Int64, sentAt: Date)?
     private var grantTimer: Task<Void, Never>?
     private var takeBackRetry: Task<Void, Never>?
     /// Failed tries since the user's last tap: only the first one alerts.
-    private var takeBackFailures = 0
+    private(set) var takeBackFailures = 0
     /// A grant part that didn't reach the watch: the grant goes again while it is valid, then the pump comes back.
     private var grantResend: Task<Void, Never>?
     /// Counts grant sends, so a failure reported for an earlier send doesn't start another.
@@ -283,7 +289,8 @@ actor WatchLoanCoordinator {
 
     /// Sends a treatment entered on this phone to the watch that holds the pump, and waits for its answer.
     /// The watch app is rarely in reach, so it may queue; the watch refuses a request past its lifetime.
-    func relay(_ treatment: WatchLoanTreatment) async -> TreatmentRelayResult {
+    /// `arrived` is called once the watch has it and is about to run it.
+    func relay(_ treatment: WatchLoanTreatment, arrived: (@Sendable() -> Void)? = nil) async -> TreatmentRelayResult {
         guard case let .lent(epoch) = state else { return .notSent }
         let request = WatchLoanTreatmentRequest(requestID: UUID(), issuedAt: now(), treatment: treatment)
         let envelope = WatchLoanEnvelope(
@@ -296,7 +303,10 @@ actor WatchLoanCoordinator {
         let reachable = host.transport?.isReachable == true
         host.transport?.sendUrgent([WatchLoanWireKey.message: data])
         info(.watch, "Treatment sent to Apple Watch \(reachable ? "live" : "queued"), epoch \(epoch)")
-        let timeout = treatmentAnswerTimeout
+        // a queued preset can still start until its lifetime ends: giving up earlier would miss that
+        let extra = treatment.isLiveOnly ? 0 : max(0, (treatment.lifetime ?? 0) - WatchLoanTreatmentRequest.bolusWaitLimit)
+        let timeout = treatmentAnswerTimeout + extra
+        pendingArrivals[request.requestID] = arrived
         let outcome: WatchLoanTreatmentOutcome? = await withCheckedContinuation { continuation in
             pendingTreatments[request.requestID] = continuation
             Task { [weak self] in
@@ -322,6 +332,7 @@ actor WatchLoanCoordinator {
     }
 
     private func answerTreatment(_ requestID: UUID, with outcome: WatchLoanTreatmentOutcome?) {
+        pendingArrivals[requestID] = nil
         pendingTreatments.removeValue(forKey: requestID)?.resume(returning: outcome)
     }
 
@@ -355,6 +366,8 @@ actor WatchLoanCoordinator {
             if case let .status(watchState) = envelope.message.kind, let pendingStatus {
                 self.pendingStatus = nil
                 pendingStatus.resume(returning: watchState)
+            } else if case let .treatmentReceived(requestID) = envelope.message.kind {
+                pendingArrivals.removeValue(forKey: requestID)?()
             } else if case let .treatmentResult(requestID, outcome) = envelope.message.kind {
                 answerTreatment(requestID, with: outcome)
             } else if WatchLoanInbox.passes(envelope.message, phoneEpoch: state.epoch) {
@@ -470,7 +483,6 @@ actor WatchLoanCoordinator {
             if let refusal = context.startRefusal { info(.watch, "Trio on Watch start refused: \(refusal.rawValue)") }
         }
         let (next, effects) = WatchLoan.decide(state, event, context)
-        if next != state { info(.watch, "Watch loan: \(state.logName) to \(next.logName)") }
         for effect in effects {
             guard await execute(effect, event: event) else { return }
         }
@@ -506,7 +518,7 @@ actor WatchLoanCoordinator {
 
     /// Watch mode as the Live Activity shows it: from asking the watch to start until the phone has the pump back.
     var watchMode: LiveActivityAttributes.WatchMode? {
-        guard state.isLent, let epoch = state.epoch else { return nil }
+        guard state.isLent, let epoch = watchEpoch else { return nil }
         return LiveActivityAttributes.WatchMode(
             since: ledger.audits.last { $0.epoch == epoch }?.start ?? now(),
             lastLoop: ledger.watchLoop.flatMap { $0.epoch == epoch ? $0.at : nil }
@@ -542,6 +554,7 @@ actor WatchLoanCoordinator {
             }
             let previous = state
             state = next
+            if previous != next { info(.watch, "Watch loan: \(previous.logName) to \(next.logName)") }
             if previous.loan?.supersededUntil != nil, next.loan?.supersededUntil == nil, previous.loan?.epoch == next.loan?.epoch,
                let pump = host.pump
             {
@@ -582,7 +595,8 @@ actor WatchLoanCoordinator {
                     startUnits: reading.units,
                     basalProfile: await host.basalProfile(),
                     timeZoneIdentifier: pump.status.timeZone.identifier,
-                    pulse: pump.pulse
+                    pulse: pump.pulse,
+                    dropsPartialPulses: pump.dropsPartialPulses
                 ))
                 saveLedger()
             }
@@ -607,7 +621,7 @@ actor WatchLoanCoordinator {
             let take: WatchLoanPumpAdapter.Take = until.map { .superseding(until: $0) }
                 ?? (state.loan.map { $0.epoch == nil } == true ? .liftingRefusal : .plain)
             let succeeded = await pump.take(take)
-            info(.pump, succeeded ? "Pump taken back" : "Taking the pump back failed")
+            info(.pump, succeeded ? "Taking the pump back: connecting to it" : "Taking the pump back failed")
             enqueue(.takeControlResult(epoch: epoch, succeeded: succeeded))
 
         case .adoptControl:
@@ -870,7 +884,8 @@ actor WatchLoanCoordinator {
                 startUnits: 0,
                 basalProfile: basalProfile,
                 timeZoneIdentifier: pump.status.timeZone.identifier,
-                pulse: pump.pulse
+                pulse: pump.pulse,
+                dropsPartialPulses: pump.dropsPartialPulses
             )
         } else {
             warning(.watch, "Delivered-total audit unavailable: no release reading and no pod activation time")
@@ -937,6 +952,7 @@ actor WatchLoanCoordinator {
             basalProfile: entry.basalProfile,
             timeZone: timeZone,
             pulse: entry.pulse,
+            dropsPartialPulses: entry.dropsPartialPulses ?? host.pump?.dropsPartialPulses ?? true,
             events: events,
             ownBolusID: entry.bolusID
         )

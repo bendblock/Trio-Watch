@@ -1518,6 +1518,26 @@ func onMain<T>(_ read: @MainActor() -> T) -> T {
         #expect(world.violations.isEmpty)
     }
 
+    @Test("A preset from iPhone is confirmed and in the phone's records before the watch loops") func phonePresetAnswersFirst(
+    ) async throws {
+        let world = LoanFixture()
+        world.tempTargetPresets = [WatchLoanSnapshot.TempTargetPreset(id: "walk", name: "Walk", target: 140, duration: 30)]
+        try await world.startLoan()
+        let pump = try #require(world.pump)
+        let commands = pump.commands.count
+        let batches = world.transport.batches.count
+        var commandsWhenAnswered: Int?
+        var changeWhenAnswered: String?
+        await world.host.startAdjustmentConfirmed(.tempTarget, presetID: "walk") { saved in
+            #expect(saved)
+            commandsWhenAnswered = pump.commands.count
+            changeWhenAnswered = world.transport.batches.dropFirst(batches).last?.adjustmentChanges?.last?.presetID
+        }
+        #expect(commandsWhenAnswered == commands, "no pump contact before the answer")
+        #expect(changeWhenAnswered == "walk")
+        #expect(world.violations.isEmpty)
+    }
+
     @Test("The watch's UKF continues the phone's learning and sends what it learned back") func smootherLearning() async throws {
         let world = LoanFixture()
         let grant = UnscentedKalmanFilter.PersistedState(
@@ -1758,11 +1778,18 @@ func onMain<T>(_ read: @MainActor() -> T) -> T {
 
         // the watch misses the next one: after the wait the phone's is stored, counted and looped on
         world.clock = world.clock.addingTimeInterval(4 * 60)
+        world.activity = FakeActivity()
         await world.host.receivePhoneReadings(LoanFixture.readings(now: world.clock, count: 1, value: 140, newestAgo: 10))
         #expect(world.host.cycleInfo.phoneReadings == nil)
-        world.clock = world.clock.addingTimeInterval(60)
+        #expect(!world.activity.ended, "background time is held during the wait")
+        world.clock = world.clock.addingTimeInterval(15)
         await world.host.usePhoneReadings()
         #expect(world.host.cycleInfo.phoneReadings == 1)
+        #expect(world.host.cycleInfo.summary.cycles == cycles + 2)
+        #expect(world.activity.ended)
+
+        // the watch's own copy coming in after that is dropped: no second loop
+        await world.host.receiveReadings(LoanFixture.readings(now: world.clock, count: 1, value: 141, newestAgo: 25))
         #expect(world.host.cycleInfo.summary.cycles == cycles + 2)
     }
 

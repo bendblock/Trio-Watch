@@ -68,12 +68,51 @@ struct TrioOnWatchBlockedNote: View {
     }
 }
 
-extension WatchLoanCoordinator.TreatmentRelayResult {
-    /// Nil once the watch did it, so success needs no alert.
-    func failureText(for treatment: WatchLoanTreatment) -> String? {
-        self == .answered(.done) ? nil : text(for: treatment)
-    }
+/// How far a request sent to Apple Watch got: spinner, checkmark or warning.
+struct WatchRequestStageIcon: View {
+    let stage: WatchRequest.Stage
 
+    var body: some View {
+        switch stage {
+        case .arrived,
+             .sending,
+             .slow:
+            ProgressView()
+        case .done:
+            Image(systemName: "checkmark.circle.fill").imageScale(.large).fontWeight(.bold).foregroundStyle(Color.green)
+        case .refused,
+             .unclear:
+            Image(systemName: "exclamationmark.triangle.fill").imageScale(.large).foregroundStyle(Color.orange)
+        }
+    }
+}
+
+/// A request sent to Apple Watch and its current step, on Home and in Adjustments.
+struct WatchRequestRow: View {
+    let request: WatchRequest
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "applewatch").font(.system(size: 20)).foregroundStyle(Color.tabBar)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(request.title).font(.subheadline).fontWeight(.semibold).lineLimit(1)
+                Text(request.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 8)
+            WatchRequestStageIcon(stage: request.stage)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(request.title))
+        .accessibilityValue(Text(request.detail))
+        .animation(.easeInOut(duration: 0.2), value: request.stage)
+    }
+}
+
+extension WatchLoanCoordinator.TreatmentRelayResult {
     func text(for treatment: WatchLoanTreatment) -> String {
         switch self {
         case .notSent:
@@ -90,10 +129,10 @@ extension WatchLoanCoordinator.TreatmentRelayResult {
                 localized: "The pump did not confirm. Check recent doses on your watch before trying again.",
                 comment: "Trio on Watch: the pump did not confirm a request from iPhone"
             )
-        case .noAnswer where treatment.isLiveOnly:
+        case .noAnswer where treatment.isLiveOnly || treatment.lifetime != nil:
             return String(
                 localized: "Not confirmed yet. Check your watch before trying again.",
-                comment: "Trio on Watch: no answer to a bolus, suspend or resume from iPhone"
+                comment: "Trio on Watch: no answer to a bolus, a preset, suspend or resume from iPhone"
             )
         case .noAnswer:
             return String(
@@ -164,23 +203,23 @@ struct TrioOnWatchSheet: View {
 
                 if status.phase == .takingBackStuck || status.phase == .unreadable || status.phase == .noUpdates {
                     Section {
-                        Text(String(
-                            localized: "Your pump keeps running the last temp basal until it ends (at most 2 hours), then your scheduled basal.",
-                            comment: "Trio on Watch sheet: what the pump does while nothing loops"
-                        ))
+                        Text(status.failSafeDetail)
                     }
                 }
 
                 if status.offersTakeBack {
                     Section {
-                        if status.watchReachable, status.phase != .startUnconfirmed, status.phase != .starting {
+                        if status.watchReachable, status.phase != .startUnconfirmed, status.phase != .starting,
+                           status.phase != .takingBackStuck
+                        {
                             Text(String(
                                 localized: "End Trio on Watch on your watch to bring everything back.",
                                 comment: "Trio on Watch sheet: the safer way while the watch is reachable"
                             ))
                         }
                         Button {
-                            showingTakeBack = true
+                            // the watch has already let go: nothing to confirm
+                            if status.phase == .takingBackStuck { takeBack() } else { showingTakeBack = true }
                         } label: {
                             if isTakingBack {
                                 HStack(spacing: 8) {
@@ -190,6 +229,11 @@ struct TrioOnWatchSheet: View {
                                         comment: "Trio on Watch sheet: before Take Back"
                                     ))
                                 }
+                            } else if status.phase == .takingBackStuck {
+                                Text(String(
+                                    localized: "Try Again",
+                                    comment: "Trio on Watch sheet button: look for the pump again"
+                                ))
                             } else {
                                 Text(String(localized: "Take Back Pump", comment: "Trio on Watch sheet button"))
                             }
@@ -206,11 +250,7 @@ struct TrioOnWatchSheet: View {
                                 role: context == .watchReachable ? .destructive : nil
                             ) {
                                 UINotificationFeedbackGenerator().notificationOccurred(.warning)
-                                isTakingBack = true
-                                Task {
-                                    showingNotInReach = await model.takeBack() == .pumpNotInReach
-                                    isTakingBack = false
-                                }
+                                takeBack()
                             }
                             Button(String(localized: "Cancel"), role: .cancel) {}
                         } message: {
@@ -330,14 +370,26 @@ struct TrioOnWatchSheet: View {
                                 )
                             ))
                         }
+                    } header: {
+                        Text(status.pumpKind.text(
+                            pod: String(localized: "Removed your pod?", comment: "Trio on Watch sheet header above Discard Pod"),
+                            patch: String(
+                                localized: "Removed your patch?",
+                                comment: "Trio on Watch sheet header above Discard Patch"
+                            ),
+                            pump: String(
+                                localized: "Pump not working?",
+                                comment: "Trio on Watch sheet header above Discard Pump"
+                            )
+                        ))
                     } footer: {
                         Text(status.pumpKind.text(
                             pod: String(
-                                localized: "If your pod has stopped working, your iPhone cannot take it back. Discard it to start a new one.",
+                                localized: "If you removed your pod or it has stopped working, your iPhone cannot take it back. Discard it to start a new one.",
                                 comment: "Trio on Watch sheet footer under Discard Pod"
                             ),
                             patch: String(
-                                localized: "If your patch has stopped working, your iPhone cannot take it back. Discard it to start a new one.",
+                                localized: "If you removed your patch or it has stopped working, your iPhone cannot take it back. Discard it to start a new one.",
                                 comment: "Trio on Watch sheet footer under Discard Patch"
                             ),
                             pump: String(
@@ -355,6 +407,10 @@ struct TrioOnWatchSheet: View {
                     Button(String(localized: "Done")) { dismiss() }
                 }
             }
+            // the phone has the pump back, or it was discarded: nothing left to show
+            .onChange(of: status.phase) { _, phase in
+                if phase == .home { dismiss() }
+            }
             .onAppear {
                 switch presents {
                 case .takeBack: showingTakeBack = true
@@ -362,6 +418,14 @@ struct TrioOnWatchSheet: View {
                 case nil: break
                 }
             }
+        }
+    }
+
+    private func takeBack() {
+        isTakingBack = true
+        Task {
+            showingNotInReach = await model.takeBack() == .pumpNotInReach
+            isTakingBack = false
         }
     }
 
@@ -398,6 +462,9 @@ enum TrioOnWatchPhoneFixtureDialog {
         var dialog: TrioOnWatchPhoneFixtureDialog?
         /// "treatments", "adjustments" or "settings": the screen to open, showing its blocked note.
         var opens: String?
+
+        /// Shows a bolus request at this step.
+        var requestStage: WatchRequest.Stage?
 
         /// Screens with a blocked note show it while the harness runs.
         static var showsBlockedNotes: Bool { current != nil }
@@ -447,6 +514,16 @@ enum TrioOnWatchPhoneFixtureDialog {
             fixture.opensSheet = parts.contains("sheet") || parts.contains("takeback") || parts.contains("usepod")
             fixture.dialog = parts.contains("takeback") ? .takeBack : parts.contains("usepod") ? .usePod : nil
             fixture.opens = parts.first { ["treatments", "adjustments", "settings"].contains($0) }
+            fixture.requestStage = parts.compactMap { part -> WatchRequest.Stage? in
+                switch part {
+                case "sending": return .sending
+                case "slow": return .slow
+                case "arrived": return .arrived
+                case "done": return .done
+                case "refused": return .refused("This would go over your max IOB of 6 U.")
+                default: return nil
+                }
+            }.first
             return fixture
         }
     }

@@ -60066,7 +60066,7 @@
       }
     },
     "Apple Watch" : {
-      "comment" : "Adjustments during Trio on Watch: title of the watch's answer\nWatch history detail: entry from the watch",
+      "comment" : "Watch history detail: entry from the watch",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -80262,6 +80262,20 @@
         }
       }
     },
+    "Bolus: %@" : {
+      "comment" : "Request sent to Apple Watch; the value is insulin with unit"
+    },
+    "Bolus: %@, carbs: %@ g" : {
+      "comment" : "Request sent to Apple Watch; the values are insulin with its unit and grams of carbs",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bolus: %1$@, carbs: %2$@ g"
+          }
+        }
+      }
+    },
     "Bolus/Basal %" : {
       "localizations" : {
         "bg" : {
@@ -89021,6 +89035,9 @@
           }
         }
       }
+    },
+    "Carbs: %@ g" : {
+      "comment" : "Request sent to Apple Watch; grams of carbs"
     },
     "Careful tuning is essential to avoid overly aggressive insulin changes." : {
       "localizations" : {
@@ -196909,6 +196926,12 @@
         }
       }
     },
+    "If you removed your patch or it has stopped working, your iPhone cannot take it back. Discard it to start a new one." : {
+      "comment" : "Trio on Watch sheet footer under Discard Patch"
+    },
+    "If you removed your pod or it has stopped working, your iPhone cannot take it back. Discard it to start a new one." : {
+      "comment" : "Trio on Watch sheet footer under Discard Pod"
+    },
     "If your current basal rate is 0.8 U/hr and \"Super Bolus Percentage\" is set to 200%: 0.8 × (200 / 100) = 1.6 units will be added to your bolus recommendation." : {
       "localizations" : {
         "bg" : {
@@ -197175,11 +197198,11 @@
         }
       }
     },
-    "If your patch has stopped working, your iPhone cannot take it back. Discard it to start a new one." : {
-      "comment" : "Trio on Watch sheet footer under Discard Patch"
+    "If your patch is still on your body, it keeps running the last temp basal until it ends (at most 2 hours), then your scheduled basal." : {
+      "comment" : "Trio on Watch sheet: the iPhone can't reach the patch"
     },
-    "If your pod has stopped working, your iPhone cannot take it back. Discard it to start a new one." : {
-      "comment" : "Trio on Watch sheet footer under Discard Pod"
+    "If your pod is still on your body, it keeps running the last temp basal until it ends (at most 2 hours), then your scheduled basal." : {
+      "comment" : "Trio on Watch sheet: the iPhone can't reach the pod"
     },
     "If your pump has stopped working, your iPhone cannot take it back. Discard it to set it up again." : {
       "comment" : "Trio on Watch sheet footer under Discard Pump"
@@ -247510,6 +247533,9 @@
         }
       }
     },
+    "No answer yet. Open Trio on your watch." : {
+      "comment" : "Step of a request sent to Apple Watch"
+    },
     "No biometric identities are enrolled. Please set up Face ID or Touch ID." : {
       "localizations" : {
         "bg" : {
@@ -254445,7 +254471,10 @@
       "comment" : "Home pill when Apple Watch didn't confirm the start\nWatch history detail: pump didn't answer"
     },
     "Not confirmed yet. Check your watch before trying again." : {
-      "comment" : "Trio on Watch: no answer to a bolus, suspend or resume from iPhone"
+      "comment" : "Trio on Watch: no answer to a bolus, a preset, suspend or resume from iPhone"
+    },
+    "Not confirmed. Tap for details." : {
+      "comment" : "Step of a request sent to Apple Watch"
     },
     "not connected" : {
       "comment" : "Accessibility: connection state",
@@ -254707,6 +254736,9 @@
           }
         }
       }
+    },
+    "Not done. Tap to see why." : {
+      "comment" : "Step of a request sent to Apple Watch"
     },
     "not dosing" : {
       "comment" : "Accessibility: loop status",
@@ -273314,6 +273346,9 @@
         }
       }
     },
+    "Pair your watch with your sensor first. A Dexcom G7 needs its code saved in Trio on your iPhone. Then keep Trio open on your watch." : {
+      "comment" : "Drag-to-watch Start refusal: the watch has not paired with the sensor yet\nWatch refusal: the watch has not paired with the sensor yet"
+    },
     "Pairing Failed" : {
       "localizations" : {
         "bg" : {
@@ -288276,6 +288311,9 @@
         }
       }
     },
+    "Pump not working?" : {
+      "comment" : "Trio on Watch sheet header above Discard Pump"
+    },
     "Pump profile" : {
       "comment" : "Debug option view Pump profile",
       "extractionState" : "manual",
@@ -297330,6 +297368,12 @@
         }
       }
     },
+    "Removed your patch?" : {
+      "comment" : "Trio on Watch sheet header above Discard Patch"
+    },
+    "Removed your pod?" : {
+      "comment" : "Trio on Watch sheet header above Discard Pod"
+    },
     "Rename" : {
       "localizations" : {
         "bg" : {
@@ -300990,6 +301034,9 @@
           }
         }
       }
+    },
+    "Resume insulin" : {
+      "comment" : "Request sent to Apple Watch"
     },
     "Resume Insulin" : {
       "comment" : "Watch resume insulin button"
@@ -305772,6 +305819,9 @@
           }
         }
       }
+    },
+    "Saved on your watch." : {
+      "comment" : "A request to Apple Watch was done"
     },
     "Saved Reports" : {
       "comment" : "Section header listing the user's saved report presets.",
@@ -312089,6 +312139,9 @@
     },
     "Sending to pump…" : {
       "comment" : "Watch bolus state"
+    },
+    "Sending to your watch…" : {
+      "comment" : "Step of a request sent to Apple Watch"
     },
     "Sens Ratio" : {
       "comment" : "Name of the secondary attribute choice for the SwissAlpine watchface.",
@@ -333861,6 +333914,9 @@
         }
       }
     },
+    "Start %@" : {
+      "comment" : "Request sent to Apple Watch; a preset's name"
+    },
     "Start a Temp Target" : {
       "comment" : "A heading for the list of presets for starting a temp target.",
       "isCommentAutoGenerated" : true
@@ -334944,6 +335000,9 @@
     },
     "Start Trio on Watch?" : {
       "comment" : "Drag-to-watch Start confirmation title\nWatch Start sheet title"
+    },
+    "Started on your watch." : {
+      "comment" : "A request to Apple Watch was done"
     },
     "Started Override \"%@\" successfully." : {
       "comment" : "Start override with override name",
@@ -337333,6 +337392,7 @@
       }
     },
     "Stop %@" : {
+      "comment" : "Request sent to Apple Watch; a preset's name",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -337851,6 +337911,9 @@
           }
         }
       }
+    },
+    "Stop bolus" : {
+      "comment" : "Request sent to Apple Watch"
     },
     "Stop meal-time reminder" : {
       "comment" : "A button that stops the meal-time reminder.",
@@ -339159,6 +339222,9 @@
           }
         }
       }
+    },
+    "Stopped on your watch." : {
+      "comment" : "A request to Apple Watch was done"
     },
     "Stopped Override successfully." : {
       "comment" : "Stopped Override successfully",
@@ -341670,6 +341736,9 @@
           }
         }
       }
+    },
+    "Suspend insulin" : {
+      "comment" : "Request sent to Apple Watch"
     },
     "Suspend Insulin" : {
       "comment" : "Watch suspend insulin button"
@@ -386091,6 +386160,9 @@
         }
       }
     },
+    "Trio keeps trying." : {
+      "comment" : "Trio on Watch sheet: the take-back can't reach the pump and tries again by itself"
+    },
     "Trio leaves your basal alone unless your glucose goes low." : {
       "localizations" : {
         "bg" : {
@@ -391002,6 +391074,7 @@
       }
     },
     "Try Again" : {
+      "comment" : "Trio on Watch sheet button: look for the pump again",
       "localizations" : {
         "bg" : {
           "stringUnit" : {
@@ -421110,6 +421183,9 @@
     "Your watch didn't start. Open Trio on your watch to see why." : {
       "comment" : "Drag-to-watch Start: the request never arrived or was turned down"
     },
+    "Your watch has it and is working on it." : {
+      "comment" : "Step of a request sent to Apple Watch"
+    },
     "Your watch has your patch. It starts looping with its next sensor reading." : {
       "comment" : "Watch Start succeeded, before the first reading"
     },
@@ -421152,8 +421228,17 @@
     "Your watch is still running Trio on Watch. Ending it on your watch is safer because your history comes back first. Take back anyway?" : {
       "comment" : "Take Back confirmation while the watch is reachable"
     },
+    "Your watch is still working on your last bolus. Nothing new was sent." : {
+      "comment" : "Treatments during Trio on Watch: a second bolus while the first has no answer"
+    },
+    "Your watch is stopping the bolus…" : {
+      "comment" : "Home bolus bar while Apple Watch cancels a bolus"
+    },
     "Your watch isn't giving insulin yet." : {
       "comment" : "Watch: after Start, before the first reading (G-M13)"
+    },
+    "Your watch started the bolus." : {
+      "comment" : "A request to Apple Watch was done"
     },
     "Your watch stopped controlling your pump. Take back your pump on this iPhone." : {
       "comment" : "Text displayed in a notification when the watch stops controlling the pump.",
